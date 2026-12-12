@@ -1,11 +1,9 @@
 [package]
 name = "velum"
-version = "0.1.0"
+version = "0.0.0"
 edition = "2024"
-rust-version = "1.101"
 license = "Apache-2.0"
 repository = "https://github.com/Sn0wo2/velum"
-publish = false
 
 [dependencies]
 acta = { version = "0.9.1", default-features = false }
@@ -13,12 +11,12 @@ anyhow = "1.0.105"
 base64 = "0.23.1"
 clap = { version = "4.6.10", features = ["derive"] }
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "tiff", "webp"] }
-resvg = { version = "0.50.0", default-features = false, features = ["raster-images", "system-fonts", "text"] }
+resvg = { version = "0.51.0", default-features = false, features = ["raster-images", "system-fonts", "text"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["env-filter"] }
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
-global-hotkey = "0.10.0"
+global-hotkey = "0.11.0"
 interprocess = "2.4.11"
 softbuffer = "0.4.8"
 winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
@@ -38,7 +36,7 @@ windows = { version = "0.101.0", features = [
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "0.6.4"
+objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSGraphics", "NSResponder", "NSView", "NSWindow"] }
 
 [target.'cfg(not(windows))'.dependencies]
