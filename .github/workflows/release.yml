@@ -1,0 +1,187 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release (e.g. 0.1.1)
+        required: true
+        type: string
+      snapshot:
+        description: Build a snapshot without bumping, tagging, or publishing
+        type: boolean
+      chocolatey_only:
+        description: Push the existing release's Chocolatey package
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: release-${{ inputs.snapshot && format('snapshot-{0}', github.ref) || 'publish' }}
+  cancel-in-progress: ${{ inputs.snapshot == true }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  prepare:
+    if: ${{ !inputs.chocolatey_only }}
+    runs-on: macos-latest
+    permissions:
+      contents: write
+      checks: read
+    outputs:
+      skip: ${{ steps.release.outputs.skip }}
+      version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.tag.outputs.sha || steps.release.outputs.sha }}
+    steps:
+      - uses: Sn0wo2/actions/release-prepare@v1
+        id: release
+        with:
+          version: ${{ inputs.version || github.ref_name }}
+          snapshot: ${{ inputs.snapshot }}
+
+      - uses: dtolnay/rust-toolchain@v1
+        if: steps.release.outputs.skip != 'true'
+        with:
+          toolchain: nightly
+          components: clippy,rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.release.outputs.skip != 'true'
+        with:
+          shared-key: check
+          cache-workspace-crates: true
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+      - uses: taiki-e/install-action@v2
+        if: &bump ${{ !inputs.snapshot && steps.release.outputs.skip != 'true' }}
+        with:
+          tool: cargo-edit
+
+      - name: Sync workspace version
+        id: sync
+        if: *bump
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          cargo set-version --workspace "$VERSION"
+          if ! git diff --quiet -- '*Cargo.toml' Cargo.lock; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: Sn0wo2/actions/reuse-ci@v1
+        id: ci
+        if: >-
+          github.event_name == 'push' && steps.release.outputs.skip != 'true' &&
+          steps.sync.outputs.changed != 'true'
+        timeout-minutes: 15
+
+      - name: Check the release candidate
+        if: steps.release.outputs.skip != 'true' && steps.ci.outputs.reused != 'true'
+        run: |
+          cargo fmt-check
+          cargo lint
+          cargo check-ws
+          cargo check-no-default
+          cargo test-ws
+          cargo test-all-features
+          cargo test-no-default
+          cargo doc-all
+
+      - uses: Sn0wo2/actions/release-tag@v1
+        id: tag
+        if: *bump
+        with:
+          version: ${{ steps.release.outputs.version }}
+          paths: "*Cargo.toml Cargo.lock"
+
+  build:
+    name: Build macOS archives
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - &checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: ./.github/actions/build
+        with:
+          platform: macos
+          version: ${{ needs.prepare.outputs.version }}
+          args: --skip=chocolatey,scoop,winget ${{ inputs.snapshot && '--snapshot' || '--skip=publish,validate' }}
+          artifacts: dist/*_darwin_*.tar.gz
+
+  snapshot:
+    needs: [prepare, build]
+    if: >-
+      !cancelled() && inputs.snapshot && needs.prepare.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+
+      - &download_darwin
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ github.event.repository.name }}-macos-builds
+          path: target/darwin
+
+      - uses: ./.github/actions/build
+        with:
+          platform: windows
+          version: ${{ needs.prepare.outputs.version }}
+          args: --snapshot
+          artifacts: |
+            dist/*.zip
+            dist/*.nupkg
+            dist/winget/manifests/**/*.yaml
+            dist/scoop/bucket/*.json
+            dist/*checksums.txt
+            dist/artifacts.json
+            dist/metadata.json
+
+  release:
+    needs: [prepare, build]
+    if: >-
+      !cancelled() && !inputs.snapshot && needs.prepare.result == 'success' &&
+      needs.prepare.outputs.skip != 'true' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - *checkout
+
+      - *download_darwin
+
+      - uses: ./.github/actions/build
+        env:
+          SCOOP_TOKEN: ${{ secrets.SCOOP_TOKEN }}
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+        with:
+          platform: windows
+          version: ${{ needs.prepare.outputs.version }}
+          args: --skip=validate
+
+  chocolatey:
+    if: ${{ inputs.chocolatey_only && !inputs.snapshot }}
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: Sn0wo2/actions/chocolatey-push@v1
+        with:
+          version: ${{ inputs.version }}
+          api-key: ${{ secrets.CHOCOLATEY_API_KEY }}

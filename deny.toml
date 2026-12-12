@@ -1,0 +1,6 @@
+[graph]
+all-features = true
+
+[licenses]
+allow = ["Apache-2.0", "MIT", "MPL-2.0", "Unicode-3.0", "Unlicense", "Zlib", "0BSD", "ISC", "BSD-2-Clause", "BSD-3-Clause"]
+exceptions = [{ name = "ansi_colours", allow = ["LGPL-3.0-or-later"] }]

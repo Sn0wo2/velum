@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6">
+  <defs>
+    <pattern id="cells" width="2" height="2" patternUnits="userSpaceOnUse">
+      <rect width="2" height="2" fill="#5cff00"/>
+      <rect x="1" width="1" height="1" fill="#e600b5"/>
+      <rect y="1" width="1" height="1" fill="#e600b5"/>
+    </pattern>
+  </defs>
+  <rect width="8" height="6" fill="url(#cells)"/>
+  <rect y="2" width="8" height="2"/>
+  <text x="4" y="3" fill="#fff" font-family="Segoe UI, Arial, sans-serif" font-size="0.4" font-weight="bold" text-anchor="middle" dominant-baseline="central">VELUM PRIVACY PROBE</text>
+</svg>

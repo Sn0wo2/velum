@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1972 1214" width="1972" height="1214">
+  <defs>
+    <radialGradient id="vignette" cx=".52" cy=".41" r=".72">
+      <stop offset=".2" stop-color="#141413" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#141413" stop-opacity=".88"/>
+    </radialGradient>
+    <linearGradient id="glass" x2=".9" y2="1">
+      <stop stop-color="#242422" stop-opacity=".76"/>
+      <stop offset="1" stop-color="#141413" stop-opacity=".94"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".8" y2="1">
+      <stop stop-color="#faf9f5" stop-opacity=".23"/>
+      <stop offset="1" stop-color="#faf9f5" stop-opacity=".10"/>
+    </linearGradient>
+    <filter id="frost" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="23"/></filter>
+    <path id="card" d="M290 674H604C716 674 766 674 766 790V874C766 990 716 990 604 990H290C178 990 128 990 128 874V790C128 674 178 674 290 674Z"/>
+    <clipPath id="card-cut"><use xlink:href="#card"/></clipPath>
+    <image id="wallpaper" xlink:href="WALLPAPER_URI" width="1972" height="1214" preserveAspectRatio="xMidYMid slice"/>
+  </defs>
+  <rect width="1972" height="1214" fill="#141413"/>
+  <use xlink:href="#wallpaper"/>
+  <rect width="1972" height="1214" fill="url(#vignette)"/>
+  <g clip-path="url(#card-cut)"><use xlink:href="#wallpaper" filter="url(#frost)"/></g>
+  <use xlink:href="#card" fill="url(#glass)" stroke="url(#edge)" stroke-width="2"/>
+  <g transform="translate(190 744)" fill="none" stroke="#39c5bb" stroke-width="2.5" stroke-linecap="round">
+    <rect x="0" y="12" width="30" height="23" rx="6"/>
+    <path d="M7 12V8a8 8 0 0 1 16 0v4M15 21v5"/>
+  </g>
+  <g font-family="Segoe UI, sans-serif">
+    <text x="240" y="771" fill="#39c5bb" font-size="20" letter-spacing="5">PRIVATE SESSION</text>
+    <text x="185" y="865" fill="#faf9f5" font-size="60" font-weight="650" letter-spacing="-2">Privacy screen</text>
+    <text x="190" y="921" fill="#aaa79f" font-size="24">Remote session in progress</text>
+  </g>
+</svg>

@@ -1,0 +1,45 @@
+name: Build release archives
+description: Build and package the cross-platform Rust binaries with GoReleaser
+inputs:
+  platform:
+    description: Build platform group
+    required: true
+  args:
+    description: Extra GoReleaser release arguments
+    required: true
+  version:
+    description: Release version, if this is not a snapshot build
+    default: ''
+  artifacts:
+    description: Archive paths to upload
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@v1
+      with:
+        toolchain: nightly
+        targets: ${{ inputs.platform == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || 'x86_64-pc-windows-msvc' }}
+
+    - uses: Swatinem/rust-cache@v2
+      with:
+        shared-key: build-${{ inputs.platform }}
+        cache-workspace-crates: true
+        save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+    - uses: goreleaser/goreleaser-action@v7
+      with:
+        args: release --clean ${{ inputs.args }}
+      env:
+        BUILD_PLATFORM: ${{ inputs.platform }}
+        GORELEASER_CURRENT_TAG: ${{ inputs.version && format('v{0}', inputs.version) }}
+        GITHUB_TOKEN: ${{ github.token }}
+
+    - uses: actions/upload-artifact@v7
+      if: inputs.artifacts != ''
+      with:
+        name: ${{ github.event.repository.name }}-${{ inputs.platform }}-builds
+        path: ${{ inputs.artifacts }}
+        compression-level: 0
+        retention-days: 7
+        if-no-files-found: error
