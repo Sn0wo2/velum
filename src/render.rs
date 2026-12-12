@@ -83,11 +83,11 @@ impl Image {
         let resolve_data = usvg::ImageHrefResolver::default_data_resolver();
         let rejected = Arc::new(AtomicBool::new(false));
         let budget = Arc::new(AtomicU64::new(MAX_PIXELS));
-        let mut options = usvg::Options {
-            image_href_resolver: usvg::ImageHrefResolver {
+        let resolvers = usvg::Resolvers {
+            image_href: usvg::ImageHrefResolver {
                 resolve_data: Box::new({
                     let rejected = rejected.clone();
-                    move |mime, data, options| {
+                    move |mime, data, options, resolvers| {
                         let allowed = embedded_pixels(mime, &data).is_some_and(|pixels| {
                             budget
                                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
@@ -99,21 +99,20 @@ impl Image {
                             rejected.store(true, Ordering::Relaxed);
                             return None;
                         }
-                        resolve_data(mime, data, options)
+                        resolve_data(mime, data, options, resolvers)
                     }
                 }),
                 resolve_string: Box::new({
                     let rejected = rejected.clone();
-                    move |_, _| {
+                    move |_, _, _| {
                         rejected.store(true, Ordering::Relaxed);
                         None
                     }
                 }),
             },
-            ..Default::default()
+            font: &usvg::FontdbResolver::system(),
         };
-        options.fontdb_mut().load_system_fonts();
-        let tree = usvg::Tree::from_str(text, &options)?;
+        let tree = usvg::Tree::from_str(text, &usvg::Options::default(), &resolvers)?;
         ensure!(
             !rejected.load(Ordering::Relaxed),
             "SVG embeds an unsupported, oversized, or external image"
